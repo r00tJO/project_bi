@@ -27,12 +27,15 @@ def find_year_columns(df, min_year=1960, max_year=2100):
 
 def select_co2_indicators(df):
     """
-        Select direct CO2/carbon-dioxide indicators, excluding unrelated CO2e/GHG rows.
+    Select WDI's direct CO2 emissions/flux series.
+
+    WDI reports CO2 quantities in ``Mt CO2e`` or ``t CO2e/capita``.  Those
+    units still describe CO2 indicators, so filtering on ``CO2e`` in the
+    display name incorrectly removes total, per-capita, and sectoral CO2
+    emissions.  Indicator codes are stable and unambiguous for this purpose.
     """
-    name = df['Indicator Name'].fillna('').str.lower()
-    direct = name.str.contains(r'\bco2\b|carbon dioxide', regex=True)
-    exclude = name.str.contains(r'co2 equivalent|co2e|greenhouse gas|ghg', regex=True)
-    return df.loc[direct & ~exclude].copy()
+    indicator_code = df['Indicator Code'].fillna('').astype('string').str.strip()
+    return df.loc[indicator_code.str.startswith('EN.GHG.CO2.', na=False)].copy()
 
 
 def remove_exact_duplicates(df):
