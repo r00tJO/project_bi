@@ -41,7 +41,7 @@ function Sidebar({ activePage, onNavigate }: SidebarProps) {
           <ChartNoAxesCombined size={23} />
         </div>
 
-        <h2>BI Analytics</h2>
+        <h2>CO₂ Dashboard</h2>
       </div>
 
       <div className="sidebar-section">
