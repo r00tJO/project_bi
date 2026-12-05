@@ -13,3 +13,15 @@ export const fmtDate = (t: number): string => new Date(t).toISOString().slice(0,
 
 export const label = (key: string): string =>
   key.replace(/[_-]+/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2").trim();
+
+/** Rates, shares, and indices describe each record and should not be added together. */
+export const supportsTotal = (key: string | null): boolean =>
+  !key || !/\b(percent(?:age)?|pct|rate|ratio|index|score|average|avg|mean|median|share|per|growth|change)\b/i.test(label(key));
+
+export const aggregationLabel = (key: string | null, agg: "sum" | "avg"): string => {
+  const measure = key ? label(key) : "Records";
+  return `${agg === "sum" ? "Total" : "Average"} ${measure}`;
+};
+
+export const aggregationNote = (key: string | null, agg: "sum" | "avg"): string =>
+  agg === "sum" ? "Sum across matching records" : "Average per matching record";

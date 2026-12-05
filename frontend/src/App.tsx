@@ -8,14 +8,15 @@ import DataTable from "./components/DataTable";
 import Insights from "./components/Insights";
 import { applyFilters, groupBy, histogram, trend } from "./lib/aggregate";
 import { buildDataset } from "./lib/infer";
-import { fmtDate, label } from "./lib/format";
+import { aggregationLabel, aggregationNote, fmtDate, label, supportsTotal } from "./lib/format";
 import type { Dataset, Filters, Selection } from "./types";
 
 const NO_FILTERS: Filters = { search: "", from: "", to: "", cats: {} };
 const firstOf = (ds: Dataset, kind: string) => ds.columns.find((c) => c.kind === kind)?.key ?? null;
-const defaults = (ds: Dataset): Selection => ({
-  measure: firstOf(ds, "number"), dimension: firstOf(ds, "category"), dateKey: firstOf(ds, "date"), agg: "sum",
-});
+const defaults = (ds: Dataset): Selection => {
+  const measure = firstOf(ds, "number");
+  return { measure, dimension: firstOf(ds, "category"), dateKey: firstOf(ds, "date"), agg: supportsTotal(measure) ? "sum" : "avg" };
+};
 
 // Regions and income groups (World, High income, OECD members...) are not countries
 const AGG = /\b(world|income|IDA|IBRD|OECD|euro area|european union|small states|least developed|indebted|demographic|dividend|excluding|Middle East|East Asia|South Asia|Latin America|North America|Sub-Saharan|Europe & Central Asia|Central Europe|Africa Eastern|Africa Western|Caribbean)\b/i;
@@ -64,8 +65,9 @@ function App() {
         (c) => c.kind === "category" && c.options.length > 1 && c.options.length <= 8 && /indicator|series|metric|measure/i.test(c.key),
       );
       const start: Filters = pick ? { ...NO_FILTERS, cats: { [pick.key]: pick.options[0] } } : NO_FILTERS;
+      const initialSelection = defaults(d);
       setDs(d);
-      setSel({ ...defaults(d), agg: pick ? "avg" : "sum" });
+      setSel({ ...initialSelection, agg: pick ? "avg" : initialSelection.agg });
       setBase(start);
       setFilters(start);
       setCountriesOnly(!!entityKey(d));
@@ -96,7 +98,8 @@ function App() {
   const trendData = useMemo(() => trend(rows, sel.dateKey, sel.measure, sel.agg), [rows, sel]);
   const groups = useMemo(() => groupBy(rows, sel.dimension, sel.measure, sel.agg), [rows, sel]);
   const hist = useMemo(() => histogram(rows, sel.measure), [rows, sel.measure]);
-  const aggName = `${sel.agg === "sum" ? "Total" : "Average"} ${m}`;
+  const aggName = aggregationLabel(sel.measure, sel.agg);
+  const aggNote = aggregationNote(sel.measure, sel.agg);
   const dim = sel.dimension ? label(sel.dimension) : "";
 
   let body: React.ReactNode;
@@ -133,7 +136,7 @@ function App() {
           <>
             <Kpis rows={rows} sel={sel} />
             <div className="grid">
-              <Panel title={`${aggName} over time`} sub={sel.dateKey ? `By ${label(sel.dateKey)}` : undefined} wide>
+              <Panel title={`${aggName} over time`} sub={sel.dateKey ? `${aggNote} · by ${label(sel.dateKey)}` : undefined} wide>
                 {sel.dateKey ? <TrendChart data={trendData} name={aggName} /> : <p className="empty">This dataset has no date column.</p>}
               </Panel>
               <Panel title={`${aggName} by ${dim || "segment"}`} sub="Top 10"><BreakdownChart data={groups} name={aggName} /></Panel>

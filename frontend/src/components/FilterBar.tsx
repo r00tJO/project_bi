@@ -1,6 +1,6 @@
 import { RotateCcw, Search } from "lucide-react";
 import type { Dataset, Filters, Selection } from "../types";
-import { label } from "../lib/format";
+import { aggregationNote, label, supportsTotal } from "../lib/format";
 
 interface Props {
   ds: Dataset;
@@ -50,7 +50,10 @@ export default function FilterBar({ ds, filters, sel, total, shown, onFilters, o
 
       <div className="filter-row view-row">
         <label className="field"><span>Measure</span>
-          <select value={sel.measure ?? ""} disabled={!nums.length} onChange={(e) => onSel({ ...sel, measure: e.target.value || null })}>
+          <select value={sel.measure ?? ""} disabled={!nums.length} onChange={(e) => {
+            const measure = e.target.value || null;
+            onSel({ ...sel, measure, agg: supportsTotal(measure) ? sel.agg : "avg" });
+          }}>
             {nums.map((c) => <option key={c.key} value={c.key}>{label(c.key)}</option>)}
           </select></label>
         <label className="field"><span>Group by</span>
@@ -64,11 +67,12 @@ export default function FilterBar({ ds, filters, sel, total, shown, onFilters, o
             </select></label>
         )}
         <div className="field"><span>Aggregate</span>
-          <div className="seg">
-            {(["sum", "avg"] as const).map((a) => (
+          <div className="seg" title={aggregationNote(sel.measure, sel.agg)}>
+            {(["sum", "avg"] as const).filter((a) => a !== "sum" || supportsTotal(sel.measure)).map((a) => (
               <button key={a} className={sel.agg === a ? "on" : ""} onClick={() => onSel({ ...sel, agg: a })}>{a === "sum" ? "Total" : "Average"}</button>
             ))}
           </div></div>
+        <p className="aggregation-note">{aggregationNote(sel.measure, sel.agg)}</p>
         <p className="count">{shown.toLocaleString()} of {total.toLocaleString()} records</p>
       </div>
     </div>
