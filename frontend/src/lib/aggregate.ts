@@ -78,17 +78,19 @@ export function groupBy(rows: Row[], dim: string | null, measure: string | null,
     .sort((a, b) => b.value - a.value);
 }
 
-/** Second half of the visible date range vs. the first half. */
-export function periodChange(rows: Row[], dateKey: string | null, measure: string | null) {
-  const pts = pairs(rows, dateKey, measure);
-  if (pts.length < 2) return null;
-  const lo = pts.reduce((a, p) => Math.min(a, p[0]), Infinity);
-  const hi = pts.reduce((a, p) => Math.max(a, p[0]), -Infinity);
-  if (lo === hi) return null;
-  const mid = (lo + hi) / 2;
-  let prev = 0, cur = 0;
-  for (const [t, v] of pts) (t < mid ? (prev += v) : (cur += v));
-  return { prev, cur, pct: prev === 0 ? null : (cur - prev) / Math.abs(prev) };
+/** Latest visible date bucket compared with the immediately preceding bucket. */
+export function periodChange(rows: Row[], dateKey: string | null, measure: string | null, agg: Agg) {
+  const periods = trend(rows, dateKey, measure, agg);
+  if (periods.length < 2) return null;
+  const prev = periods[periods.length - 2];
+  const cur = periods[periods.length - 1];
+  return {
+    previousLabel: prev.label,
+    currentLabel: cur.label,
+    prev: prev.value,
+    cur: cur.value,
+    pct: prev.value === 0 ? null : (cur.value - prev.value) / Math.abs(prev.value),
+  };
 }
 
 export function histogram(rows: Row[], measure: string | null, bins = 12) {

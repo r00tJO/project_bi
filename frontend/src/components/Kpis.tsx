@@ -1,18 +1,19 @@
 import { TrendingDown, TrendingUp } from "lucide-react";
 import type { Row, Selection } from "../types";
 import { periodChange, stats } from "../lib/aggregate";
-import { fmt, fmtPct, label } from "../lib/format";
+import { aggregationLabel, fmt, fmtPct, label } from "../lib/format";
 
 export default function Kpis({ rows, sel }: { rows: Row[]; sel: Selection }) {
   const s = stats(rows, sel.measure);
-  const ch = periodChange(rows, sel.dateKey, sel.measure);
+  const ch = periodChange(rows, sel.dateKey, sel.measure, sel.agg);
   const m = sel.measure ? label(sel.measure) : "";
+  const aggregate = aggregationLabel(sel.measure, sel.agg);
   const cards = [
     { name: "Records", value: s.rows.toLocaleString(), note: sel.measure ? `${s.count.toLocaleString()} with ${m}` : "" },
     ...(sel.measure
       ? [
-          { name: `Total ${m}`, value: fmt(s.sum), note: "" },
-          { name: `Average ${m}`, value: fmt(s.avg), note: `Median ${fmt(s.median)}` },
+          { name: aggregate, value: fmt(sel.agg === "sum" ? s.sum : s.avg), note: sel.agg === "sum" ? "Sum across matching records" : "Average per matching record" },
+          { name: `Median ${m}`, value: fmt(s.median), note: `Mean ${fmt(s.avg)}` },
           { name: `Peak ${m}`, value: fmt(s.max), note: `Lowest ${fmt(s.min)}` },
         ]
       : []),
@@ -28,7 +29,7 @@ export default function Kpis({ rows, sel }: { rows: Row[]; sel: Selection }) {
       ))}
       {ch && (
         <div className="card kpi">
-          <span className="kpi-name">Later half vs. earlier half</span>
+          <span className="kpi-name">{ch.currentLabel} vs. {ch.previousLabel}</span>
           <strong className={`kpi-value ${ch.pct === null ? "" : ch.pct >= 0 ? "up" : "down"}`}>
             {ch.pct !== null && (ch.pct >= 0 ? <TrendingUp size={20} /> : <TrendingDown size={20} />)} {fmtPct(ch.pct)}
           </strong>
