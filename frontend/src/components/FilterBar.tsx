@@ -17,6 +17,7 @@ export default function FilterBar({ ds, filters, sel, total, shown, onFilters, o
   const nums = ds.columns.filter((c) => c.kind === "number");
   const cats = ds.columns.filter((c) => c.kind === "category");
   const dates = ds.columns.filter((c) => c.kind === "date");
+  const dims = ds.columns.filter((c) => c.kind === "category" || (c.kind === "text" && /^(country|nation|economy)( name)?$/i.test(c.key)));
   const set = (p: Partial<Filters>) => onFilters({ ...filters, ...p });
 
   return (
@@ -57,8 +58,8 @@ export default function FilterBar({ ds, filters, sel, total, shown, onFilters, o
             {nums.map((c) => <option key={c.key} value={c.key}>{label(c.key)}</option>)}
           </select></label>
         <label className="field"><span>Group by</span>
-          <select value={sel.dimension ?? ""} disabled={!cats.length} onChange={(e) => onSel({ ...sel, dimension: e.target.value || null })}>
-            {cats.map((c) => <option key={c.key} value={c.key}>{label(c.key)}</option>)}
+          <select value={sel.dimension ?? ""} disabled={!dims.length} onChange={(e) => onSel({ ...sel, dimension: e.target.value || null })}>
+            {dims.map((c) => <option key={c.key} value={c.key}>{label(c.key)}</option>)}
           </select></label>
         {dates.length > 1 && (
           <label className="field"><span>Date column</span>
