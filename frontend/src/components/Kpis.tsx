@@ -11,9 +11,10 @@ export default function Kpis({ rows, sel }: { rows: Row[]; sel: Selection }) {
     { name: "Records", value: s.rows.toLocaleString(), note: sel.measure ? `${s.count.toLocaleString()} with ${m}` : "" },
     ...(sel.measure
       ? [
-          { name: `Total ${m}`, value: fmt(s.sum), note: "" },
+          // Adding percentage-change observations across countries/years has no
+          // interpretable meaning; use the distribution summary instead.
           { name: `Average ${m}`, value: fmt(s.avg), note: `Median ${fmt(s.median)}` },
-          { name: `Peak ${m}`, value: fmt(s.max), note: `Lowest ${fmt(s.min)}` },
+          { name: `Range ${m}`, value: `${fmt(s.min)} – ${fmt(s.max)}`, note: "Observed values" },
         ]
       : []),
   ];

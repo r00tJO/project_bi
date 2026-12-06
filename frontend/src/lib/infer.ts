@@ -26,6 +26,9 @@ export function toDate(s: string): number | null {
 
 function kindOf(name: string, vals: string[], total: number): ColumnKind {
   const filled = vals.filter((v) => !NULLS.has(v.toLowerCase()));
+  // Annual datasets commonly store a bare year (e.g. 1990), which should
+  // behave as a time axis rather than as a metric.
+  if (/^(year|yr)$/i.test(name.trim()) && filled.every((v) => /^\d{4}$/.test(v))) return "date";
   if (!filled.length) return "text";
   const ratio = (f: (s: string) => unknown) => filled.filter((v) => f(v) !== null).length / filled.length;
   if (ratio(toDate) >= 0.9) return "date";
@@ -46,7 +49,7 @@ export function buildDataset(text: string, name: string): Dataset {
     const vals = body.map((r) => (r[j] ?? "").trim());
     const kind = kindOf(key, vals, body.length);
     const parse = (s: string): Cell =>
-      NULLS.has(s.toLowerCase()) ? null : kind === "number" ? toNumber(s) : kind === "date" ? toDate(s) : s;
+      NULLS.has(s.toLowerCase()) ? null : kind === "number" ? toNumber(s) : kind === "date" ? (/^\d{4}$/.test(s) ? Date.UTC(+s, 0, 1) : toDate(s)) : s;
     parsers.push(parse);
     const parsed = vals.map(parse).filter((v): v is string | number => v !== null);
     const nums = kind === "number" || kind === "date" ? (parsed as number[]) : [];

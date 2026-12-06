@@ -14,13 +14,17 @@ import type { Dataset, Filters, Selection } from "./types";
 const NO_FILTERS: Filters = { search: "", from: "", to: "", cats: {} };
 const firstOf = (ds: Dataset, kind: string) => ds.columns.find((c) => c.kind === kind)?.key ?? null;
 const defaults = (ds: Dataset): Selection => ({
-  measure: firstOf(ds, "number"), dimension: firstOf(ds, "category"), dateKey: firstOf(ds, "date"), agg: "sum",
+  // Prefer the actual observation column over numeric identifiers/counts, and
+  // countries over an indicator label when choosing a comparison dimension.
+  measure: ds.columns.find((c) => c.kind === "number" && /^(value|amount|emissions?)$/i.test(c.key))?.key ?? firstOf(ds, "number"),
+  dimension: ds.columns.find((c) => (c.kind === "category" || c.kind === "text") && /^(country|nation|economy)( name)?$/i.test(c.key))?.key ?? firstOf(ds, "category"),
+  dateKey: firstOf(ds, "date"), agg: "avg",
 });
 
 // Regions and income groups (World, High income, OECD members...) are not countries
 const AGG = /\b(world|income|IDA|IBRD|OECD|euro area|european union|small states|least developed|indebted|demographic|dividend|excluding|Middle East|East Asia|South Asia|Latin America|North America|Sub-Saharan|Europe & Central Asia|Central Europe|Africa Eastern|Africa Western|Caribbean)\b/i;
 const entityKey = (ds: Dataset | null) =>
-  ds?.columns.find((c) => c.kind === "category" && /^(country|nation|economy)( name)?$/i.test(c.key))?.key ?? null;
+  ds?.columns.find((c) => (c.kind === "category" || c.kind === "text") && /^(country|nation|economy)( name)?$/i.test(c.key))?.key ?? null;
 
 function Panel({ title, sub, children, wide }: { title: string; sub?: string; children: React.ReactNode; wide?: boolean }) {
   return (
@@ -94,8 +98,18 @@ function App() {
 
   const m = sel.measure ? label(sel.measure) : "Records";
   const trendData = useMemo(() => trend(rows, sel.dateKey, sel.measure, sel.agg), [rows, sel]);
-  const groups = useMemo(() => groupBy(rows, sel.dimension, sel.measure, sel.agg), [rows, sel]);
-  const hist = useMemo(() => histogram(rows, sel.measure), [rows, sel.measure]);
+  // Country comparisons and distributions must use one observation per
+  // country. Combining every historical year would rank long series, not
+  // present-day emissions. The trend intentionally still uses all years.
+  const latestRows = useMemo(() => {
+    if (!sel.dateKey) return rows;
+    const dates = rows.map((r) => typeof r[sel.dateKey!] === "number" ? r[sel.dateKey!] as number : null).filter((v): v is number => v !== null);
+    const latest = Math.max(...dates);
+    return Number.isFinite(latest) ? rows.filter((r) => r[sel.dateKey!] === latest) : rows;
+  }, [rows, sel.dateKey]);
+  const groups = useMemo(() => groupBy(latestRows, sel.dimension, sel.measure, sel.agg), [latestRows, sel.dimension, sel.measure, sel.agg]);
+  const hist = useMemo(() => histogram(latestRows, sel.measure), [latestRows, sel.measure]);
+  const latestLabel = sel.dateKey && latestRows.length ? fmtDate(latestRows[0][sel.dateKey] as number).slice(0, 4) : "current selection";
   const aggName = `${sel.agg === "sum" ? "Total" : "Average"} ${m}`;
   const dim = sel.dimension ? label(sel.dimension) : "";
 
@@ -136,17 +150,17 @@ function App() {
               <Panel title={`${aggName} over time`} sub={sel.dateKey ? `By ${label(sel.dateKey)}` : undefined} wide>
                 {sel.dateKey ? <TrendChart data={trendData} name={aggName} /> : <p className="empty">This dataset has no date column.</p>}
               </Panel>
-              <Panel title={`${aggName} by ${dim || "segment"}`} sub="Top 10"><BreakdownChart data={groups} name={aggName} /></Panel>
-              <Panel title={`${m} distribution`} sub="Records per value range"><Histogram data={hist} /></Panel>
+              <Panel title={`${aggName} by ${dim || "segment"}`} sub={`Latest year: ${latestLabel} · Top 10`}><BreakdownChart data={groups} name={aggName} /></Panel>
+              <Panel title={`${m} distribution`} sub={`Latest year: ${latestLabel}`}><Histogram data={hist} /></Panel>
             </div>
           </>
         )}
         {activePage === "Analytics" && (
           <div className="grid">
-            <Panel title={`${aggName} by ${dim || "segment"}`} wide><BreakdownChart data={groups} name={aggName} /></Panel>
+            <Panel title={`${aggName} by ${dim || "segment"}`} sub={`Latest year: ${latestLabel}`} wide><BreakdownChart data={groups} name={aggName} /></Panel>
             <Panel title="Top performers"><RankList title={`Highest ${dim}`} tone="good" items={groups.slice(0, 5)} /></Panel>
             <Panel title="Bottom performers"><RankList title={`Lowest ${dim}`} tone="bad" items={[...groups].reverse().slice(0, 5)} /></Panel>
-            <Panel title={`${m} distribution`} wide><Histogram data={hist} /></Panel>
+            <Panel title={`${m} distribution`} sub={`Latest year: ${latestLabel}`} wide><Histogram data={hist} /></Panel>
           </div>
         )}
         {activePage === "Data Explorer" && <Panel title="Records" sub="Click a header to sort. Green and red cells mark the top and bottom 10%." wide><DataTable ds={ds} rows={rows} /></Panel>}

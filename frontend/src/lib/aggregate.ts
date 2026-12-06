@@ -86,9 +86,13 @@ export function periodChange(rows: Row[], dateKey: string | null, measure: strin
   const hi = pts.reduce((a, p) => Math.max(a, p[0]), -Infinity);
   if (lo === hi) return null;
   const mid = (lo + hi) / 2;
-  let prev = 0, cur = 0;
-  for (const [t, v] of pts) (t < mid ? (prev += v) : (cur += v));
-  return { prev, cur, pct: prev === 0 ? null : (cur - prev) / Math.abs(prev) };
+  let prev = 0, cur = 0, prevN = 0, curN = 0;
+  for (const [t, v] of pts) {
+    if (t < mid) { prev += v; prevN++; } else { cur += v; curN++; }
+  }
+  const prevAvg = safeDiv(prev, prevN);
+  const curAvg = safeDiv(cur, curN);
+  return { prev: prevAvg, cur: curAvg, pct: prevAvg === 0 ? null : (curAvg - prevAvg) / Math.abs(prevAvg) };
 }
 
 export function histogram(rows: Row[], measure: string | null, bins = 12) {
